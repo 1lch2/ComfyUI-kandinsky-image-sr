@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure Kandinsky ImageSR 2.0 inference time per image, as in the README table.
+"""Measure Kandinsky ImageSR 2.0 inference time with SDPA or FlashAttention-2.
 
 The test image is center-cropped to a square and resized to each input resolution. Every
 case runs warm-up calls first, then timed calls bracketed by `torch.cuda.synchronize`;
@@ -189,7 +189,7 @@ def run(config: BenchmarkConfig) -> None:
 @click.option("--device", default="cuda", show_default=True)
 @click.option("--seed", type=int, default=0, show_default=True)
 def main(**options: object) -> None:
-    """Measure inference time per image for the README timing table."""
+    """Measure inference time per image."""
     run(BenchmarkConfig.model_validate(options))
 
 

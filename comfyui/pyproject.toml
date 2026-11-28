@@ -1,0 +1,16 @@
+[project]
+name = "kandinsky-imagesr"
+description = "Native-resolution enhancement and 2x/4x upscaling with Kandinsky ImageSR 2.0."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["kandinsky-image-sr @ git+https://github.com/kandinskylab/kandinsky-image-sr.git"]
+
+[project.urls]
+Repository = "https://github.com/kandinskylab/kandinsky-image-sr"
+Documentation = "https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui"
+Model = "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0"
+
+[tool.comfy]
+PublisherId = "kandinskylab"
+DisplayName = "Kandinsky ImageSR 2.0"

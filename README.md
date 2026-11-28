@@ -28,26 +28,31 @@
 # Kandinsky ImageSR 2.0
 
 Diffusers-native inference pipeline for the Kandinsky Image Super-Resolution 2.0 model.
-A single set of transformer weights serves both `x2` and `x4`. The release uses pre-baked
-zero-text conditioning: the text tower and all 50 cross-attention layers are replaced by
-small per-timestep Safetensors tables.
+A single transformer serves native-resolution enhancement (`x1`) and `x2`/`x4`
+upscaling. The BF16 release includes precomputed zero-text conditioning and
+visual modulation for 26 timesteps.
+
+[BF16 release revision](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7) ·
+[GGUF Q8_0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF) ·
+[Live demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo) ·
+[ComfyUI installation and Registry publishing](comfyui/README.md) ·
+[Benchmarks and compilation](docs/optimizations.md#native-resolution-release)
 
 ## Install
 
-The pipeline uses the Kandinsky 5 transformer included in Diffusers 0.41 or newer. Install it
-in one of two ways.
+The pipeline uses the Kandinsky 5 transformer included in Diffusers 0.41 or newer.
 
-**Option 1: pip.** Install torch built for your CUDA first, then the package:
+**Install with pip.** Install the PyTorch build for your CUDA version, then install ImageSR.
 
 ```bash
-# replace cu128 with the index URL for your driver
+# Replace cu128 with the PyTorch wheel index for your CUDA version.
 pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install git+https://github.com/kandinskylab/kandinsky-image-sr.git
 ```
 
-**Option 2: from a clone with [`just`](https://github.com/casey/just).** It installs the
-package with the dev tools through [`uv`](https://docs.astral.sh/uv/), which detects the
-NVIDIA driver and takes torch from the matching PyTorch wheel index:
+**Install from a clone.** [`just`](https://github.com/casey/just) uses
+[`uv`](https://docs.astral.sh/uv/) to install ImageSR and its development tools.
+uv detects the NVIDIA driver and selects the matching PyTorch wheel index.
 
 ```bash
 git clone https://github.com/kandinskylab/kandinsky-image-sr.git
@@ -57,66 +62,99 @@ just setup-conda  # or install into the active conda environment
 # force a specific build: just torch_backend=cu130 setup
 ```
 
+### FlashAttention-2 (optional)
+
+Attention runs on PyTorch SDPA by default. To use FlashAttention-2 instead, install the
+`flash` extra (Linux with CUDA; flash-attn is built from source and needs `nvcc`):
+
+```bash
+pip install "kandinsky-image-sr[flash] @ git+https://github.com/kandinskylab/kandinsky-image-sr.git"
+# in a checkout: just setup flash  (or just setup-conda flash)
+```
+
+and switch the transformer to it after loading the pipeline:
+
+```python
+pipe.transformer.set_attention_backend("flash")
+```
+
 ## Inference
 
 ```python
+from pathlib import Path
+
 import torch
 from kandinsky_image_sr import KandinskyImageSRPipeline
+from kandinsky_image_sr.png import save_png
 
 pipe = KandinskyImageSRPipeline.from_pretrained(
     "kandinskylab/Kandinsky-ImageSR-2.0",
+    revision="44f95143faaac940723baba66e82ad01e8f0cba7",
     dtype=torch.bfloat16,
 ).to("cuda")
+# Optional: FlashAttention-2 instead of PyTorch SDPA (needs the `flash` extra, see Install).
+# pipe.transformer.set_attention_backend("flash")
 
 result = pipe(
     "input.png",
     upscale_factor=4,
-    # Optional. Defaults: x2=0.15, x4=0.244.
+    # Optional. Defaults: x1=0.05, x2=0.15, x4=0.244.
     one_step_t=0.244,
 )
-result.images[0].save("output.png")
+save_png(result.images[0], Path("output.png"))
 ```
 
-The same run is available from the command line and as a notebook:
+For the command-line example, download the
+[BF16 release snapshot](comfyui/README.md#models) and use its local directory.
+The CLI uses PyTorch SDPA by default. Use `--attention flash` for FlashAttention-2
+or `--attention flash3` on a supported Hopper GPU with the `flash3` extra installed.
 
 ```bash
-python scripts/run_inference.py --input input.png --output output.png --upscale-factor 4
-# see --help for creativity, seed and device
+python scripts/run_inference.py --model ./imagesr-bf16 --input input.png --output output.png \
+  --upscale-factor 1 --creativity 4
 ```
 
 See [`notebooks/inference_example.ipynb`](notebooks/inference_example.ipynb) for the notebook.
 
-For calibrated UI controls, `creativity` accepts levels `0..8` at x2 and x4; level 4
-corresponds to the default `t`. The release accepts the defaults and the 18 creativity
-values listed in its config; other raw `one_step_t` values are not supported.
+The CLI writes large RGB PNGs with parallel lossless compression and logs the save time
+separately. Other file formats use Pillow.
+
+Use `upscale_factor=1` with a bundle that lists x1 in `model_index.json` to enhance an
+image at its original resolution. `creativity` accepts levels `0..8` for each supported
+factor. Level 4 uses the default `t`. Baked bundles support the raw `one_step_t` values
+listed in their transformer config.
 
 | Factor | Default `t` | Calibrated creativity range |
 |---:|---:|---:|
+| x1 | 0.05 | 0.005–0.118 |
 | x2 | 0.15 | 0.07–0.30 |
 | x4 | 0.244 | 0.17–0.38 |
+
+For x1, levels 0–8 use `0.005, 0.015, 0.025, 0.035, 0.05, 0.07, 0.086, 0.10, 0.118`.
+The first x1 bundle's strongest setting (`t = 0.10`) is now level 7.
+Choose lower levels for fine text and details you want to preserve.
 
 The model processes 1024-pixel output tiles and blends overlaps with boundary-aware Hanning
 windows. Small inputs are replicate-padded and cropped back to the exact requested size.
 
-### Inference time
+### H100 inference time
 
-Measured on an NVIDIA H100 80GB (SXM) with square images: bfloat16, torch 2.13.0 (CUDA 12.9),
-default settings (`tile_batch_size=1`). Each time is the median of 5 full `pipe(...)` calls
-after 2 warm-up calls.
+Median of three warmed runs on H100 80 GB with a 1024 × 1024 input,
+25% overlap, and one tile per call. The x1 measurements used `t = 0.025` (now level 2).
+The x2 and x4 measurements used Creativity 4. The compiled columns use compiled DiT blocks,
+a compiled VAE decoder, and FlashAttention-3. Timing excludes PNG export.
 
-| Input resolution | Upscale | Output resolution | Tile grid | Time per image |
-|---|:---:|---|:---:|---:|
-| 1K (1024 × 1024) | ×2 | 2K (2048 × 2048) | 3 × 3 | 2.78 s |
-| 1K (1024 × 1024) | ×4 | 4K (4096 × 4096) | 5 × 5 | 7.80 s |
-| 2K (2048 × 2048) | ×2 | 4K (4096 × 4096) | 5 × 5 | 7.84 s |
-| 2K (2048 × 2048) | ×4 | 8K (8192 × 8192) | 11 × 11 | 37.5 s |
-| 4K (4096 × 4096) | ×2 | 8K (8192 × 8192) | 11 × 11 | 37.7 s |
+| Scale | Output | BF16 with baked modulation | BF16 compiled | GGUF Q8_0 compiled |
+|---|---:|---:|---:|---:|
+| ×1 | 1024 × 1024 | 0.327 s | 0.172 s | 0.178 s |
+| ×2 | 2048 × 2048 | 2.86 s | 1.46 s | 1.52 s |
+| ×4 | 4096 × 4096 | 7.96 s | 4.04 s | 4.25 s |
 
-Reproduce with `scripts/test.py`:
-
-```bash
-CUDA_VISIBLE_DEVICES=0 python scripts/test.py --image photo.jpg --backend native
-```
+For 2048 × 2048 → 8192 × 8192 at ×4, a paired BF16 compiled run took
+19.56 s on one H100 and 11.88 s on two H100s using 25% overlap.
+See the [full benchmark and compilation settings](docs/optimizations.md#native-resolution-release).
+Use [`scripts/test.py`](scripts/test.py) to measure inference latency with PyTorch SDPA
+or FlashAttention-2.
 
 ## License
 

@@ -17,6 +17,7 @@ class AttentionBackend(str, Enum):
 
     AUTO = "auto"
     FLASH = "flash"
+    FLASH3 = "flash3"
     NATIVE = "native"
 
 
@@ -33,19 +34,23 @@ def configure_attention(
 
     Args:
         transformer: Model whose attention backend is switched, e.g. `pipe.transformer`.
-        backend: Requested backend. `FLASH` fails loudly when it cannot be used; `AUTO`
-            falls back to `NATIVE` instead.
-        device: Device the transformer runs on; FlashAttention-2 needs CUDA.
+        backend: Requested backend. `AUTO` falls back to `NATIVE` when FlashAttention-2 is unavailable.
+        device: Device the transformer runs on. FlashAttention backends need CUDA.
 
     Returns:
         The backend actually in use.
 
     Raises:
-        ValueError: If `FLASH` is requested on a non-CUDA device.
-        RuntimeError: If `FLASH` is requested and Diffusers cannot use `flash-attn`.
+        ValueError: If a FlashAttention backend is requested on a non-CUDA device.
+        RuntimeError: If Diffusers cannot load the requested backend.
     """
     if backend is AttentionBackend.FLASH and device.type != "cuda":
         raise ValueError(f"FlashAttention-2 requires a CUDA device, got {device}")
+    if backend is AttentionBackend.FLASH3:
+        if device.type != "cuda":
+            raise ValueError(f"FlashAttention-3 requires a CUDA device, got {device}")
+        transformer.set_attention_backend("_flash_3_hub")
+        return backend
     if backend is AttentionBackend.AUTO:
         return try_flash_or_native(transformer, device)
     transformer.set_attention_backend(backend.value)

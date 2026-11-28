@@ -49,6 +49,7 @@ def test_save_pretrained_round_trip_uses_diffusers_components(tmp_path) -> None:
     loaded = KandinskyImageSRPipeline.from_pretrained(tmp_path)
     assert isinstance(loaded.transformer, Kandinsky5Transformer3DModel)
     assert isinstance(loaded.vae, AutoencoderKL)
-    assert loaded.upscale_factors == (2, 4)
+    assert loaded.upscale_factors == (1, 2, 4)
+    assert loaded.default_timestep(1) == 0.05
     assert loaded.default_timestep(4) == 0.244
     assert loaded.config.tile_size == 8

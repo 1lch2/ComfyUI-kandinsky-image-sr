@@ -29,6 +29,7 @@ class RecordingTransformer:
         (AttentionBackend.AUTO, False, CUDA, AttentionBackend.NATIVE, ["flash", "native"]),
         (AttentionBackend.AUTO, True, CPU, AttentionBackend.NATIVE, ["native"]),
         (AttentionBackend.FLASH, True, CUDA, AttentionBackend.FLASH, ["flash"]),
+        (AttentionBackend.FLASH3, False, CUDA, AttentionBackend.FLASH3, ["_flash_3_hub"]),
         (AttentionBackend.NATIVE, True, CUDA, AttentionBackend.NATIVE, ["native"]),
     ],
 )
@@ -52,9 +53,10 @@ def test_explicit_flash_without_package_raises() -> None:
         configure_attention(transformer, AttentionBackend.FLASH, CUDA)
 
 
-def test_explicit_flash_on_cpu_raises() -> None:
+@pytest.mark.parametrize("backend", [AttentionBackend.FLASH, AttentionBackend.FLASH3])
+def test_explicit_flash_on_cpu_raises(backend: AttentionBackend) -> None:
     transformer = RecordingTransformer(flash_installed=True)
 
     with pytest.raises(ValueError, match="requires a CUDA device"):
-        configure_attention(transformer, AttentionBackend.FLASH, CPU)
+        configure_attention(transformer, backend, CPU)
     assert transformer.calls == []

@@ -1,0 +1,59 @@
+---
+title: Kandinsky ImageSR 2.0
+emoji: 🔍
+colorFrom: green
+colorTo: blue
+sdk: gradio
+sdk_version: 6.27.0
+python_version: '3.12'
+app_file: app.py
+suggested_hardware: zero-a10g
+short_description: One-step image enhancement and super-resolution
+license: mit
+models:
+  - kandinskylab/Kandinsky-ImageSR-2.0
+---
+
+# Kandinsky ImageSR 2.0
+
+Choose ×1 (Enhance) to keep the input resolution, or upscale by ×2 or ×4.
+The left preview shows the input for ×1 and bicubic interpolation for ×2 and ×4.
+Creativity ranges from 0 to 8, with level 4 as the default at every scale.
+The ×1 default timestep is 0.05. The original ×1 level 8 (`t = 0.10`) is now
+level 7. The demo caps the output at 8192 pixels
+on the longest side and warns before resizing oversized inputs.
+
+Click **Inspect details** above the result. Drag the shared crop on
+either preview to compare the same image region side by side. Adjust the crop
+size or select **1:1** for a pixel-scale view.
+
+The demo uses BF16 with baked modulation. Mount the updated
+`kandinskylab/Kandinsky-ImageSR-2.0` bundle at `/models/kandinsky-imagesr`.
+`ISR_MODEL_PATH` can point to a different local bundle with ×1 support.
+When the updated weights are unavailable at the mount, the app downloads
+the release revision from the Hub. `ISR_MODEL_REVISION` overrides that
+revision, and `ISR_DEVICE` defaults to `cuda`.
+
+[BF16 weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7)
+· [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
+
+## H100 model benchmarks
+
+Standalone pipeline on a 1024 × 1024 input with 25% overlap, compiled DiT
+and VAE decoder, and FlashAttention-3. Measurements used `t = 0.025` at ×1
+(now level 2) and Creativity 4 at ×2 and ×4. Timing is the median
+of three warmed runs before PNG export.
+
+| Weights | ×1 | ×2 | ×4 |
+|---|---:|---:|---:|
+| BF16 with baked modulation | 0.172 s | 1.46 s | 4.04 s |
+| GGUF Q8_0 | 0.178 s | 1.52 s | 4.25 s |
+
+In the same compiled BF16 configuration, a paired 2K → 8K ×4 run took
+19.56 s on one H100 and 11.88 s on two H100s.
+
+## Deploy
+
+Deploy this directory at the Space repo root alongside `LICENSE` and the
+`kandinsky_image_sr/` package from `src/kandinsky_image_sr/` in the inference
+repository. The Space does not need credentials at runtime.

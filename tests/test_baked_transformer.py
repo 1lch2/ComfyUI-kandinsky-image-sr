@@ -8,7 +8,7 @@ from diffusers.models.attention_dispatch import AttentionBackendName
 from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel
 
 
-def tiny_baked_transformer() -> KandinskyImageSRBakedTransformer3DModel:
+def tiny_baked_transformer(*, baked_visual_modulation: bool = False) -> KandinskyImageSRBakedTransformer3DModel:
     return KandinskyImageSRBakedTransformer3DModel(
         in_visual_dim=2,
         out_visual_dim=2,
@@ -22,6 +22,7 @@ def tiny_baked_transformer() -> KandinskyImageSRBakedTransformer3DModel:
         attention_type="regular",
         baked_timesteps=(0.1, 0.2),
         baked_latent_size=4,
+        baked_visual_modulation=baked_visual_modulation,
     )
 
 
@@ -63,6 +64,36 @@ def test_baked_transformer_rejects_unavailable_timestep() -> None:
     model = tiny_baked_transformer().eval()
     with pytest.raises(ValueError, match="not baked"):
         model(**model_inputs(0.15))
+
+
+@pytest.mark.parametrize("timestep", [0.1, 0.2])
+def test_precomputed_timestep_matches_direct_transformer_lookup(timestep: float) -> None:
+    model = tiny_baked_transformer().eval()
+    model.time_embed_table.normal_()
+    model.visual_transformer_blocks[0].xattn_bias_table.normal_()
+    inputs = model_inputs(timestep)
+    with torch.inference_mode():
+        expected = model(**inputs)
+        index = model._timestep_indices(inputs["timestep"])
+        actual = model(**inputs, baked_timestep_indices=index)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_visual_modulation_table_round_trip(tmp_path) -> None:
+    cls = KandinskyImageSRBakedTransformer3DModel
+    model = tiny_baked_transformer(baked_visual_modulation=True)
+    block = model.visual_transformer_blocks[0]
+    table = torch.arange(144).view(2, 72).bfloat16()
+    block.visual_modulation_table.copy_(table)
+    model.save_pretrained(tmp_path, safe_serialization=True)
+
+    loaded = cls.from_pretrained(tmp_path, dtype=torch.bfloat16)
+    block = loaded.visual_transformer_blocks[0]
+    assert loaded.config.baked_visual_modulation is True
+    assert block.visual_modulation is None
+    torch.testing.assert_close(block.visual_modulation_table, table)
+    with pytest.raises(ValueError, match="BF16 CUDA autocast"):
+        loaded(**model_inputs(0.1))
 
 
 def test_baked_transformer_switches_attention_backend() -> None:
