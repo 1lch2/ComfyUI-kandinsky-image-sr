@@ -19,30 +19,29 @@ models:
 Choose ×1 (Enhance) to keep the input resolution, or upscale by ×2 or ×4.
 The left preview shows the input for ×1 and bicubic interpolation for ×2 and ×4.
 Creativity ranges from 0 to 8, with level 4 as the default at every scale.
-The ×1 default timestep is 0.05. The original ×1 level 8 (`t = 0.10`) is now
-level 7. The demo caps the output at 8192 pixels
+The ×1 default timestep is 0.05. The demo caps the output at 8192 pixels
 on the longest side and warns before resizing oversized inputs.
 
 Click **Inspect details** above the result. Drag the shared crop on
 either preview to compare the same image region side by side. Adjust the crop
 size or select **1:1** for a pixel-scale view.
 
-The demo uses BF16 with baked modulation. Mount the updated
+The demo uses BF16 with baked modulation. Mount the
 `kandinskylab/Kandinsky-ImageSR-2.0` bundle at `/models/kandinsky-imagesr`.
 `ISR_MODEL_PATH` can point to a different local bundle with ×1 support.
-When the updated weights are unavailable at the mount, the app downloads
-the release revision from the Hub. `ISR_MODEL_REVISION` overrides that
-revision, and `ISR_DEVICE` defaults to `cuda`.
+If the mount has no compatible bundle, the app downloads the model
+from the Hub. `ISR_MODEL_REVISION` selects the download revision, and
+`ISR_DEVICE` defaults to `cuda`.
 
-[BF16 weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7)
+[BF16 model](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
 · [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
 
 ## H100 model benchmarks
 
 Standalone pipeline on a 1024 × 1024 input with 25% overlap, compiled DiT
 and VAE decoder, and FlashAttention-3. Measurements used `t = 0.025` at ×1
-(now level 2) and Creativity 4 at ×2 and ×4. Timing is the median
-of three warmed runs before PNG export.
+and Creativity 4 at ×2 and ×4. Timing is the median of three warmed runs
+before PNG export.
 
 | Weights | ×1 | ×2 | ×4 |
 |---|---:|---:|---:|

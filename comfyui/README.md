@@ -17,8 +17,7 @@ cp -r comfyui /path/to/ComfyUI/custom_nodes/kandinsky-imagesr
 Restart ComfyUI. Open [Kandinsky ImageSR 2.0](example_workflows/Kandinsky%20ImageSR%202.0.json)
 and select an input in **Load Image**. Choose the scale and creativity in
 **Upscale with Kandinsky ImageSR 2.0**. Level 4 is the model default and
-uses a timestep of 0.05 at ×1. The first ×1 bundle's strongest setting
-(`t = 0.10`) is now level 7.
+uses a timestep of 0.05 at ×1.
 
 ## Models
 
@@ -60,8 +59,8 @@ Use the matching BF16 modulation bundle with GGUF or FP8 exports created from it
 
 The standalone pipeline benchmark uses a 1024 × 1024 input, 25% overlap,
 compiled DiT and VAE decoder, and FlashAttention-3. It used `t = 0.025` at ×1
-(now level 2) and Creativity 4 at ×2 and ×4. Values are
-medians of three warmed runs before PNG export.
+and Creativity 4 at ×2 and ×4. Values are medians of three warmed runs
+before PNG export.
 
 | Weights | ×1 | ×2 | ×4 | ×4 peak PyTorch VRAM |
 |---|---:|---:|---:|---:|

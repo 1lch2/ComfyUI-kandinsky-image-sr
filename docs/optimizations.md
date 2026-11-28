@@ -184,14 +184,13 @@ loader and workflow.
 
 The x1 bundle includes 26 baked timesteps. The BF16 modulation export matched
 the unmodified BF16 bundle bit for bit on all 27 combinations of scale and
-creativity for the original presets and on a multi-tile x1 image. The x1 presets
-were recalibrated using the same baked timesteps. The GGUF Q8_0 and TorchAO FP8
-variants use the same timestep tables and
-pair with the BF16 modulation bundle for the VAE and pipeline config.
+creativity covered by the parity test and on a multi-tile x1 image. The GGUF
+Q8_0 and TorchAO FP8 variants use the same timestep tables and pair with
+the BF16 modulation bundle for the VAE and pipeline config.
 
 These are median latencies of three warmed runs on H100 with a 1024 × 1024
 input, 25% overlap and one tile per call. The x1 measurements used `t = 0.025`
-(now level 2) and the x2 and x4 measurements used Creativity 4. Latency includes
+and the x2 and x4 measurements used Creativity 4. Latency includes
 transferring the result to the host. PNG export and warmup are outside the
 measurement. VRAM is peak PyTorch allocation on x4. PSNR measures agreement
 with the eager BF16 modulation output for the same scale and input.

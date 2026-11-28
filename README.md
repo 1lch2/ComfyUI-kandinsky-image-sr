@@ -130,8 +130,6 @@ listed in their transformer config.
 | x2 | 0.15 | 0.07–0.30 |
 | x4 | 0.244 | 0.17–0.38 |
 
-For x1, levels 0–8 use `0.005, 0.015, 0.025, 0.035, 0.05, 0.07, 0.086, 0.10, 0.118`.
-The first x1 bundle's strongest setting (`t = 0.10`) is now level 7.
 Choose lower levels for fine text and details you want to preserve.
 
 The model processes 1024-pixel output tiles and blends overlaps with boundary-aware Hanning
@@ -140,7 +138,7 @@ windows. Small inputs are replicate-padded and cropped back to the exact request
 ### H100 inference time
 
 Median of three warmed runs on H100 80 GB with a 1024 × 1024 input,
-25% overlap, and one tile per call. The x1 measurements used `t = 0.025` (now level 2).
+25% overlap, and one tile per call. The x1 measurements used `t = 0.025`.
 The x2 and x4 measurements used Creativity 4. The compiled columns use compiled DiT blocks,
 a compiled VAE decoder, and FlashAttention-3. Timing excludes PNG export.
 
