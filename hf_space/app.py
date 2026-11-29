@@ -41,6 +41,7 @@ LOGO_FILE = "Kandinsky_SR_2.0_LOGO_V2_small_second_line_white.png"
 HEADER_LINKS = {
     "🤗 Model: Kandinsky-ImageSR-2.0": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0",
     "⭐ GitHub: kandinsky-image-sr": "https://github.com/kandinskylab/kandinsky-image-sr",
+    "🧩 ComfyUI": "https://registry.comfy.org/nodes/kandinsky-imagesr",
     "🌐 KandinskyLab": "https://kandinskylab.ai/",
 }
 

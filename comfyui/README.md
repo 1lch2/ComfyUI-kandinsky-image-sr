@@ -4,17 +4,33 @@ Enhance images at their original resolution (1x) or upscale by 2x or 4x with
 creativity levels 0 through 8. The workflow uses ComfyUI's `IMAGE` type for
 input and output. ComfyUI manages GPU residency for the ImageSR transformer and VAE.
 
-## Install from source
+## Install
 
-With ComfyUI's Python and a CUDA GPU with native bfloat16 support, run from the
-ImageSR repository root:
+The node requires a CUDA GPU with native bfloat16 support.
+
+### ComfyUI Manager
+
+In ComfyUI Manager, search for **Kandinsky ImageSR 2.0** (`kandinsky-imagesr`) and install it.
+[Package on Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr).
+
+Or install it with Comfy CLI.
+
+```bash
+comfy node registry-install kandinsky-imagesr
+```
+
+### Install from source
+
+Run these commands from the ImageSR repository root using ComfyUI's Python.
 
 ```bash
 python -m pip install -e .
 cp -r comfyui /path/to/ComfyUI/custom_nodes/kandinsky-imagesr
 ```
 
-Restart ComfyUI. Open [Kandinsky ImageSR 2.0](example_workflows/Kandinsky%20ImageSR%202.0.json)
+## Run the example workflow
+
+Restart ComfyUI after installation. Open [Kandinsky ImageSR 2.0](example_workflows/Kandinsky%20ImageSR%202.0.json)
 and select an input in **Load Image**. Choose the scale and creativity in
 **Upscale with Kandinsky ImageSR 2.0**. Level 4 is the model default and
 uses a timestep of 0.05 at ×1.
@@ -50,8 +66,9 @@ Use **attention** to select the backend. **native** uses PyTorch SDPA.
 **flash3** requires the `flash3` extra and a supported Hopper GPU.
 
 The optional **transformer_weights** field accepts a local ImageSR GGUF file or
-a TorchAO FP8 transformer directory. Install this checkout with `-e '.[gguf]'`
-or `-e '.[fp8]'` to enable the corresponding loader. Keep the same base model in
+a TorchAO FP8 transformer directory. The Registry package includes the GGUF
+loader. For a source install, use `pip install -e '.[gguf]'` for GGUF or
+`pip install -e '.[fp8]'` for FP8. Keep the same base model in
 the **model** field to supply the VAE and the pipeline settings.
 Use the matching BF16 modulation bundle with GGUF or FP8 exports created from it.
 
@@ -92,7 +109,5 @@ python -m pip install comfy-cli
 comfy node publish
 ```
 
-Paste the API key at the CLI prompt. After publishing, users can search for
-**Kandinsky ImageSR 2.0** in ComfyUI Manager and install it there, or run
-`comfy node registry-install kandinsky-imagesr`. Restart ComfyUI and open
-the example workflow. See the [official publishing guide](https://docs.comfy.org/registry/publishing).
+Paste the API key at the CLI prompt. See the
+[official publishing guide](https://docs.comfy.org/registry/publishing).

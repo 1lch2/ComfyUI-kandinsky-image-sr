@@ -35,6 +35,10 @@ from the Hub. `ISR_MODEL_REVISION` selects the download revision, and
 
 [BF16 model](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
 · [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
+· [ComfyUI node](https://registry.comfy.org/nodes/kandinsky-imagesr)
+
+For ComfyUI, install **Kandinsky ImageSR 2.0** from Manager or run
+`comfy node registry-install kandinsky-imagesr`. [Setup and example workflow](https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui).
 
 ## H100 model benchmarks
 
