@@ -50,7 +50,8 @@ def stage(output: Path, publisher: str | None) -> None:
     project = metadata["project"]
     comfy = metadata["tool"]["comfy"]
     # Registry users get the matching runtime in the archive and standard package dependencies.
-    dependencies = runtime["dependencies"] + runtime["optional-dependencies"]["gguf"]
+    extras = runtime["optional-dependencies"]
+    dependencies = runtime["dependencies"] + extras["gguf"] + extras["convrot"]
     output.mkdir(parents=True, exist_ok=False)
     shutil.copy2(node / "__init__.py", output / "_node.py")
     shutil.copy2(node / "README.md", output / "README.md")

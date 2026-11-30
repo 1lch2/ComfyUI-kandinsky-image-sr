@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kandinsky-image-sr"
-version = "1.1.1"
+version = "1.1.2"
 description = "Diffusers pipeline for Kandinsky Image Super-Resolution 2.0"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -34,6 +34,7 @@ flash = ["flash-attn>=2.6.3"]
 flash3 = ["kernels>=0.19,<1"]
 gguf = ["gguf>=0.19,<1"]
 fp8 = ["torchao>=0.16,<0.17"]
+convrot = ["comfy-kitchen>=0.2.42,<1"]
 
 [dependency-groups]
 dev = [

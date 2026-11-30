@@ -35,6 +35,7 @@ from the Hub. `ISR_MODEL_REVISION` selects the download revision, and
 
 [BF16 model](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
 · [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
+· [INT8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot)
 · [ComfyUI node](https://registry.comfy.org/nodes/kandinsky-imagesr)
 
 For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.

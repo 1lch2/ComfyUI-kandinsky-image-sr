@@ -118,7 +118,9 @@ def run(config: InferenceConfig) -> None:
 @click.option("--creativity", type=click.IntRange(0, 8), default=None, help="Calibrated level 0..8.")
 @click.option("--one-step-t", type=float, default=None, help="Raw timestep; mutually exclusive with --creativity.")
 @click.option(
-    "--transformer-weights", type=click.Path(exists=True, path_type=Path), help="ImageSR GGUF file or FP8 directory."
+    "--transformer-weights",
+    type=click.Path(exists=True, path_type=Path),
+    help="ImageSR GGUF or INT8 ConvRot file, or FP8 directory.",
 )
 @click.option("--compile-vae-decoder", is_flag=True, help="Compile the decoder on the first image.")
 @click.option("--compile-vae-encoder", is_flag=True, help="Compile the encoder on the first image.")

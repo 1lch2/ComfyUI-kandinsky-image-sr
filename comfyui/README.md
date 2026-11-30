@@ -68,12 +68,28 @@ VAE decoder on the first image and reuse it on later executions. Add
 Use **attention** to select the backend. **native** uses PyTorch SDPA.
 **flash3** requires the `flash3` extra and a supported Hopper GPU.
 
-The optional **transformer_weights** field accepts a local ImageSR GGUF file or
-a TorchAO FP8 transformer directory. The Registry package includes the GGUF
+The optional **transformer_weights** field accepts a local ImageSR GGUF file,
+an INT8 ConvRot Safetensors file, or a TorchAO FP8 transformer directory. The Registry package includes the GGUF
 loader. For a source install, use `pip install -e '.[gguf]'` for GGUF or
 `pip install -e '.[fp8]'` for FP8. Keep the same base model in
 the **model** field to supply the VAE and the pipeline settings.
-Use the matching BF16 modulation bundle with GGUF or FP8 exports created from it.
+Use the matching BF16 modulation bundle with weights exported from it.
+
+### INT8 ConvRot
+
+Update **Kandinsky ImageSR 2.0** to version **0.1.1** or newer in ComfyUI
+Manager. Download the [INT8 ConvRot weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot) and open the
+[ConvRot workflow](example_workflows/Kandinsky%20ImageSR%202.0%20-%20INT8%20ConvRot.json).
+In the loader, keep `kandinskylab/Kandinsky-ImageSR-2.0` in **model** and set
+**transformer_weights** to the local Safetensors file. Choose ×1, ×2 or ×4
+and a Creativity level from 0 to 8.
+
+The Registry package includes Comfy Kitchen 0.2.42 or newer as a dependency.
+For a source install, install the `convrot` extra with ComfyUI's Python.
+
+```bash
+python -m pip install -e '.[convrot]'
+```
 
 ## H100 inference time
 
