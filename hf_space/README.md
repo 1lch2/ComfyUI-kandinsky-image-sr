@@ -37,6 +37,9 @@ from the Hub. `ISR_MODEL_REVISION` selects the download revision, and
 · [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
 · [ComfyUI node](https://registry.comfy.org/nodes/kandinsky-imagesr)
 
+For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.
+[Demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo) · [Model](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers) · [GitHub](https://github.com/kandinskylab/kandinsky-video-sr)
+
 For ComfyUI, install **Kandinsky ImageSR 2.0** from Manager or run
 `comfy node registry-install kandinsky-imagesr`. [Setup and example workflow](https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui).
 

@@ -38,6 +38,9 @@ visual modulation for 26 timesteps.
 [Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr) ·
 [Benchmarks and compilation](docs/optimizations.md#native-resolution-release)
 
+For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.
+[Demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo) · [Model](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers) · [GitHub](https://github.com/kandinskylab/kandinsky-video-sr)
+
 ## ComfyUI
 
 Search for **Kandinsky ImageSR 2.0** in ComfyUI Manager or run

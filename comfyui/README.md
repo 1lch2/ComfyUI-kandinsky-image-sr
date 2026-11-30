@@ -4,6 +4,9 @@ Enhance images at their original resolution (1x) or upscale by 2x or 4x with
 creativity levels 0 through 8. The workflow uses ComfyUI's `IMAGE` type for
 input and output. ComfyUI manages GPU residency for the ImageSR transformer and VAE.
 
+For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.
+[Demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo) · [Model](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers) · [GitHub](https://github.com/kandinskylab/kandinsky-video-sr)
+
 ## Install
 
 The node requires a CUDA GPU with native bfloat16 support.

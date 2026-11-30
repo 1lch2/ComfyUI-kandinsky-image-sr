@@ -42,6 +42,7 @@ HEADER_LINKS = {
     "🤗 Model: Kandinsky-ImageSR-2.0": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0",
     "⭐ GitHub: kandinsky-image-sr": "https://github.com/kandinskylab/kandinsky-image-sr",
     "🧩 ComfyUI": "https://registry.comfy.org/nodes/kandinsky-imagesr",
+    "🎬 Video Super-Resolution": "https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo",
     "🌐 KandinskyLab": "https://kandinskylab.ai/",
 }
 
