@@ -60,6 +60,21 @@ def test_baked_transformer_round_trip_and_forward(tmp_path) -> None:
     assert mixed.visual_transformer_blocks[0].xattn_bias_table.dtype == torch.float32
 
 
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple Silicon MPS")
+def test_baked_modulation_runs_under_mps_autocast(tmp_path) -> None:
+    tiny_baked_transformer(baked_visual_modulation=True).save_pretrained(tmp_path, safe_serialization=True)
+    model = KandinskyImageSRBakedTransformer3DModel.from_pretrained(tmp_path, dtype=torch.bfloat16).to("mps")
+    inputs = model_inputs(0.1)
+    inputs["hidden_states"] = inputs["hidden_states"].to("mps", torch.bfloat16)
+    inputs["timestep"] = inputs["timestep"].to("mps")
+    inputs["visual_rope_pos"] = tuple(position.to("mps") for position in inputs["visual_rope_pos"])
+    with torch.inference_mode(), torch.autocast("mps", dtype=torch.bfloat16):
+        output = model(**inputs)
+    assert output.device.type == "mps"
+    assert output.shape == inputs["hidden_states"].shape
+    assert torch.isfinite(output.float()).all()
+
+
 def test_baked_transformer_rejects_unavailable_timestep() -> None:
     model = tiny_baked_transformer().eval()
     with pytest.raises(ValueError, match="not baked"):
@@ -92,7 +107,7 @@ def test_visual_modulation_table_round_trip(tmp_path) -> None:
     assert loaded.config.baked_visual_modulation is True
     assert block.visual_modulation is None
     torch.testing.assert_close(block.visual_modulation_table, table)
-    with pytest.raises(ValueError, match="BF16 CUDA autocast"):
+    with pytest.raises(ValueError, match="BF16 CUDA or MPS autocast"):
         loaded(**model_inputs(0.1))
 
 

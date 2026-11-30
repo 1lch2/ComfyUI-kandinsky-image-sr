@@ -31,7 +31,7 @@ The demo uses BF16 with baked modulation. Mount the
 `ISR_MODEL_PATH` can point to a different local bundle with ×1 support.
 If the mount has no compatible bundle, the app downloads the model
 from the Hub. `ISR_MODEL_REVISION` selects the download revision, and
-`ISR_DEVICE` defaults to `cuda`.
+`ISR_DEVICE` defaults to `cuda`, then `mps`.
 
 [BF16 model](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
 · [GGUF Q8_0 for local inference](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
