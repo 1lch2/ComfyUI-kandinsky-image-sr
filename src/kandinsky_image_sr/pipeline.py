@@ -144,8 +144,10 @@ class KandinskyImageSRPipeline(DiffusionPipeline):
         return next(self.vae.parameters()).dtype
 
     def _autocast(self, device: torch.device, dtype: torch.dtype) -> Any:
-        if device.type == "cuda" and dtype in (torch.float16, torch.bfloat16):
-            return torch.autocast(device_type="cuda", dtype=dtype)
+        if device.type == "cpu" and dtype == torch.bfloat16:
+            return torch.autocast(device_type="cpu", dtype=dtype)
+        if device.type in ("cuda", "mps") and dtype in (torch.float16, torch.bfloat16):
+            return torch.autocast(device_type=device.type, dtype=dtype)
         return nullcontext()
 
     def _encode(self, pixels: torch.Tensor, device: torch.device) -> torch.Tensor:

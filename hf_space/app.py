@@ -70,6 +70,14 @@ def theme() -> gr.themes.Base:
     )
 
 
+def default_device() -> str:
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def model_path() -> Path:
     mounted = Path(os.getenv("ISR_MODEL_PATH", DEFAULT_MODEL_PATH))
     transformer = mounted / "transformer/config.json"
@@ -217,7 +225,7 @@ def build_demo(pipeline: KandinskyImageSRPipeline) -> gr.Blocks:
 
 if __name__ == "__main__":
     pipeline = KandinskyImageSRPipeline.from_pretrained(model_path(), dtype=torch.bfloat16, local_files_only=True).to(
-        os.getenv("ISR_DEVICE", "cuda")
+        os.getenv("ISR_DEVICE") or default_device()
     )
     build_demo(pipeline).launch(
         theme=theme(), css=(DEMO_DIR / "theme.css").read_text(encoding="utf-8"), allowed_paths=[str(ASSETS_DIR)]
