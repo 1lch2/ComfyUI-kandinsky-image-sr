@@ -63,6 +63,7 @@ def stage(output: Path, publisher: str | None) -> None:
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
     (output / "__init__.py").write_text(BOOTSTRAP)
+    (output / "requirements.txt").write_text("\n".join(dependencies) + "\n", encoding="utf-8")
     lines = ["[project]"]
     for key in ("name", "description", "version", "requires-python"):
         lines.append(f"{key} = {json.dumps(project[key])}")

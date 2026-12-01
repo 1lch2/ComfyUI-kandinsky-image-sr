@@ -8,7 +8,9 @@ from pathlib import Path
 import torch
 from comfy import model_management, model_patcher
 from comfy_api.latest import ComfyExtension, io
+from diffusers import __version__ as diffusers_version
 from diffusers.models.attention_dispatch import attention_backend
+from packaging.version import Version
 
 from kandinsky_image_sr import KandinskyImageSRPipeline
 from kandinsky_image_sr.attention import AttentionBackend, configure_attention
@@ -68,6 +70,11 @@ class LoadKandinskyImageSR(io.ComfyNode):
         compile_dit: bool = False,
         attention: str = AttentionBackend.NATIVE.value,
     ) -> io.NodeOutput:
+        if Version(diffusers_version) < Version("0.41.0"):
+            raise RuntimeError(
+                f"Kandinsky ImageSR requires Diffusers 0.41.0 or newer (found {diffusers_version}). "
+                "Update Diffusers in ComfyUI's Python environment, then restart ComfyUI."
+            )
         device = model_management.get_torch_device()
         if device.type != "cuda":
             raise ValueError("Kandinsky ImageSR currently requires a CUDA device with bfloat16 support.")

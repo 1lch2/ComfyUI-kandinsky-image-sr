@@ -22,6 +22,9 @@ Or install it with Comfy CLI.
 comfy node registry-install kandinsky-imagesr
 ```
 
+If the loader reports an older Diffusers version, run
+`python -m pip install "diffusers>=0.41.0"` with ComfyUI's Python, then restart ComfyUI.
+
 ### Install from source
 
 Run these commands from the ImageSR repository root using ComfyUI's Python.
