@@ -1,12 +1,21 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 import torch
 from diffusers import AutoencoderKL
 from diffusers.models.attention import AttentionModuleMixin
 from diffusers.models.attention_dispatch import AttentionBackendName
+from safetensors.torch import save_file
 
 from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel, KandinskyImageSRPipeline
+from kandinsky_image_sr.quantization import (
+    GGUF_CONFIG,
+    _load_convrot_transformer,
+    gguf_config,
+    image_sr_linear_weights,
+)
 
 
 def tiny_baked_transformer(*, baked_visual_modulation: bool = False) -> KandinskyImageSRBakedTransformer3DModel:
@@ -137,6 +146,37 @@ def test_baked_bf16_pipeline_runs_on_cpu(tmp_path) -> None:
         assert output.device.type == "cpu"
         assert output.shape == (1, 3, 5 * scale, 9 * scale)
         assert torch.isfinite(output).all()
+
+
+def test_convrot_load_preserves_tables_and_checks_the_base_config(tmp_path) -> None:
+    pytest.importorskip("comfy_kitchen")
+    from comfy_kitchen.tensor import QuantizedTensor
+
+    model = tiny_baked_transformer(baked_visual_modulation=True)
+    model.visual_transformer_blocks[0].visual_modulation_table.fill_(3)
+    model.visual_transformer_blocks[0].xattn_bias_table.fill_(0.125)
+    model.save_config(tmp_path / "transformer")
+    tensors = model.state_dict()
+    name = min(image_sr_linear_weights(model))
+    layer = name.removesuffix(".weight")
+    tensors[name] = torch.zeros_like(tensors[name], dtype=torch.int8)
+    tensors[f"{layer}.weight_scale"] = torch.ones(tensors[name].shape[0], 1)
+    marker = {"format": "int8_tensorwise", "convrot": True, "convrot_groupsize": 4}
+    tensors[f"{layer}.comfy_quant"] = torch.tensor(list(json.dumps(marker).encode()), dtype=torch.uint8)
+    path = tmp_path / "convrot.safetensors"
+    save_file(tensors, path, metadata={GGUF_CONFIG: gguf_config(model.config)})
+    loaded = _load_convrot_transformer(str(tmp_path), path, torch.device("cpu"))
+    assert isinstance(loaded.get_submodule(layer).weight, QuantizedTensor)
+    block = loaded.visual_transformer_blocks[0]
+    torch.testing.assert_close(
+        block.visual_modulation_table, tensors["visual_transformer_blocks.0.visual_modulation_table"]
+    )
+    torch.testing.assert_close(block.xattn_bias_table, tensors["visual_transformer_blocks.0.xattn_bias_table"])
+
+    incompatible = tmp_path / "incompatible.safetensors"
+    save_file(tensors, incompatible, metadata={GGUF_CONFIG: "{}"})
+    with pytest.raises(ValueError, match="matching ImageSR transformer configuration"):
+        _load_convrot_transformer(str(tmp_path), incompatible, torch.device("cpu"))
 
 
 def test_baked_transformer_switches_attention_backend() -> None:

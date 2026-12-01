@@ -34,16 +34,20 @@ visual modulation for 26 timesteps.
 
 [BF16 release revision](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7) ·
 [GGUF Q8_0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF) ·
+[INT8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot) ·
 [Live demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo) ·
 [Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr) ·
 [Benchmarks and compilation](docs/optimizations.md#native-resolution-release)
+
+For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.
+[Demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo) · [Model](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers) · [GitHub](https://github.com/kandinskylab/kandinsky-video-sr)
 
 ## ComfyUI
 
 Search for **Kandinsky ImageSR 2.0** in ComfyUI Manager or run
 `comfy node registry-install kandinsky-imagesr`. Restart ComfyUI, then open the
 [example workflow](comfyui/example_workflows/Kandinsky%20ImageSR%202.0.json).
-See the [ComfyUI setup guide](comfyui/README.md) for BF16 and GGUF.
+See the [ComfyUI setup guide](comfyui/README.md) for BF16, GGUF, and INT8 ConvRot.
 
 ## Install
 
