@@ -121,6 +121,8 @@ python scripts/run_inference.py --model ./imagesr-bf16 --input input.png --outpu
   --upscale-factor 1 --creativity 4
 ```
 
+For CPU inference with the BF16 bundle, add `--device cpu` and use the default PyTorch SDPA.
+
 See [`notebooks/inference_example.ipynb`](notebooks/inference_example.ipynb) for the notebook.
 
 The CLI writes large RGB PNGs with parallel lossless compression and logs the save time

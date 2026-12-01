@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import pytest
 import torch
+from diffusers import AutoencoderKL
 from diffusers.models.attention import AttentionModuleMixin
 from diffusers.models.attention_dispatch import AttentionBackendName
 
-from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel
+from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel, KandinskyImageSRPipeline
 
 
 def tiny_baked_transformer(*, baked_visual_modulation: bool = False) -> KandinskyImageSRBakedTransformer3DModel:
@@ -107,8 +108,35 @@ def test_visual_modulation_table_round_trip(tmp_path) -> None:
     assert loaded.config.baked_visual_modulation is True
     assert block.visual_modulation is None
     torch.testing.assert_close(block.visual_modulation_table, table)
-    with pytest.raises(ValueError, match="BF16 CUDA or MPS autocast"):
-        loaded(**model_inputs(0.1))
+    inputs = model_inputs(0.1)
+    inputs["hidden_states"] = inputs["hidden_states"].bfloat16()
+    with pytest.raises(ValueError, match="requires BF16 autocast"):
+        loaded(**inputs)
+
+
+def test_baked_bf16_pipeline_runs_on_cpu(tmp_path) -> None:
+    transformer = tiny_baked_transformer(baked_visual_modulation=True)
+    transformer.visual_transformer_blocks[0].visual_modulation_table.normal_(std=0.1)
+    vae = AutoencoderKL(
+        down_block_types=("DownEncoderBlock2D",) * 4,
+        up_block_types=("UpDecoderBlock2D",) * 4,
+        block_out_channels=(8,) * 4,
+        layers_per_block=1,
+        latent_channels=2,
+        norm_num_groups=4,
+        sample_size=32,
+    )
+    timesteps = {"1": 0.1, "2": 0.1, "4": 0.2}
+    pipeline = KandinskyImageSRPipeline(transformer, vae, tile_size=32, one_step_t_by_factor=timesteps)
+    pipeline.save_pretrained(tmp_path, safe_serialization=True)
+    loaded = KandinskyImageSRPipeline.from_pretrained(tmp_path, dtype=torch.bfloat16).to("cpu")
+
+    image = torch.rand(1, 3, 5, 9)
+    for scale in (1, 2, 4):
+        output = loaded(image, upscale_factor=scale, output_type="pt").images
+        assert output.device.type == "cpu"
+        assert output.shape == (1, 3, 5 * scale, 9 * scale)
+        assert torch.isfinite(output).all()
 
 
 def test_baked_transformer_switches_attention_backend() -> None:

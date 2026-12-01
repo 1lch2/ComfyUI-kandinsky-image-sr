@@ -188,12 +188,12 @@ class KandinskyImageSRBakedTransformer3DModel(ModelMixin, ConfigMixin):
         if self.config.baked_visual_modulation:
             device_type = hidden_states.device.type
             if (
-                device_type not in ("cuda", "mps")
+                device_type not in ("cpu", "cuda", "mps")
                 or hidden_states.dtype != torch.bfloat16
                 or not torch.is_autocast_enabled(device_type)
                 or torch.get_autocast_dtype(device_type) != torch.bfloat16
             ):
-                raise ValueError("The baked modulation bundle requires BF16 CUDA or MPS autocast")
+                raise ValueError("The baked modulation bundle requires BF16 autocast on CPU, CUDA, or MPS")
             if hidden_states.shape[0] != 1:
                 raise ValueError("The baked modulation bundle requires one tile per transformer call")
         # The tiled pipeline resolves its scalar timestep on the host once.
