@@ -72,7 +72,7 @@ Use **attention** to select the backend. **native** uses PyTorch SDPA.
 **flash3** requires the `flash3` extra and a supported Hopper GPU.
 
 The optional **transformer_weights** field accepts a local ImageSR GGUF file,
-an INT8 ConvRot Safetensors file, or a TorchAO FP8 transformer directory. The Registry package includes the GGUF
+an INT8 or W4A8 ConvRot Safetensors file, or a TorchAO FP8 transformer directory. The Registry package includes the GGUF
 loader. For a source install, use `pip install -e '.[gguf]'` for GGUF or
 `pip install -e '.[fp8]'` for FP8. Keep the same base model in
 the **model** field to supply the VAE and the pipeline settings.
@@ -93,6 +93,18 @@ For a source install, install the `convrot` extra with ComfyUI's Python.
 ```bash
 python -m pip install -e '.[convrot]'
 ```
+
+### W4A8 ConvRot
+
+Install the node from source using the instructions above and install the
+`convrot` extra in ComfyUI's Python environment. Download the
+[W4A8 ConvRot weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot).
+Open the ConvRot workflow and set **transformer_weights** to the local W4A8
+Safetensors file. Keep `kandinskylab/Kandinsky-ImageSR-2.0` in **model**.
+The checkpoint supports ×1, ×2 and ×4 with Creativity levels 0 through 8.
+
+The transformer uses packed 4-bit weights and INT8 activations in its block
+projections. The VAE runs in BF16. See the model card for memory and timings.
 
 ## H100 inference time
 

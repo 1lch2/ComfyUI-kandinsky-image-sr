@@ -12,6 +12,7 @@ from safetensors.torch import save_file
 from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel, KandinskyImageSRPipeline
 from kandinsky_image_sr.quantization import (
     GGUF_CONFIG,
+    W4A8_FORMAT,
     _load_convrot_transformer,
     gguf_config,
     image_sr_linear_weights,
@@ -177,6 +178,52 @@ def test_convrot_load_preserves_tables_and_checks_the_base_config(tmp_path) -> N
     save_file(tensors, incompatible, metadata={GGUF_CONFIG: "{}"})
     with pytest.raises(ValueError, match="matching ImageSR transformer configuration"):
         _load_convrot_transformer(str(tmp_path), incompatible, torch.device("cpu"))
+
+
+def test_w4a8_round_trip_preserves_baked_tables_and_runs_on_cpu(tmp_path) -> None:
+    pytest.importorskip("comfy_kitchen")
+    from comfy_kitchen.tensor import AsymW4A8Int8Layout, QuantizedTensor
+
+    torch.manual_seed(0)
+    config = dict(tiny_baked_transformer(baked_visual_modulation=True).config)
+    config.update(model_dim=64, ff_dim=128, axes_dims=(2, 2, 4))
+    model = KandinskyImageSRBakedTransformer3DModel.from_config(config).eval()
+    model.time_embed_table.normal_()
+    model.visual_transformer_blocks[0].xattn_bias_table.normal_()
+    model.save_config(tmp_path / "transformer")
+    tensors = model.state_dict()
+    name = min(image_sr_linear_weights(model))
+    layer = name.removesuffix(".weight")
+    weight = tensors[name].to(torch.bfloat16)
+    data, params = AsymW4A8Int8Layout.quantize(weight, group_size=16, convrot_groupsize=64)
+    marker = {"format": W4A8_FORMAT, "convrot": True, "group_size": 16, "convrot_groupsize": 64}
+    tensors[name] = data
+    tensors[f"{layer}.weight_s_rel"] = params.scale
+    tensors[f"{layer}.weight_s_channel"] = params.s_channel
+    tensors[f"{layer}.weight_codebook"] = params.codebook
+    tensors[f"{layer}.comfy_quant"] = torch.tensor(list(json.dumps(marker).encode()), dtype=torch.uint8)
+    path = tmp_path / "w4a8.safetensors"
+    metadata = {GGUF_CONFIG: gguf_config(model.config)}
+    save_file(tensors, path, metadata=metadata)
+
+    loaded = _load_convrot_transformer(str(tmp_path), path, torch.device("cpu"))
+    quantized_weight = loaded.get_submodule(layer).weight
+    assert isinstance(quantized_weight, QuantizedTensor)
+    reference = QuantizedTensor(data, "AsymW4A8Int8Layout", params)
+    torch.testing.assert_close(quantized_weight.dequantize(), reference.dequantize())
+    for name in ("time_embed_table", "visual_transformer_blocks.0.xattn_bias_table"):
+        torch.testing.assert_close(loaded.state_dict()[name], tensors[name])
+    inputs = model_inputs(0.1)
+    inputs["hidden_states"] = inputs["hidden_states"].to(torch.bfloat16)
+    with torch.inference_mode(), torch.autocast("cpu", dtype=torch.bfloat16):
+        output = loaded(**inputs)
+    assert output.shape == (1, 1, 4, 4, 2)
+    assert torch.isfinite(output).all()
+
+    tensors[f"{layer}.weight_codebook"] = params.codebook[:8].clone()
+    save_file(tensors, path, metadata=metadata)
+    with pytest.raises(ValueError, match="Invalid W4A8 ConvRot"):
+        _load_convrot_transformer(str(tmp_path), path, torch.device("cpu"))
 
 
 def test_baked_transformer_switches_attention_backend() -> None:

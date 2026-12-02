@@ -1,4 +1,4 @@
-"""Export the ImageSR transformer as GGUF Q8_0, INT8 ConvRot or TorchAO FP8."""
+"""Export the ImageSR transformer as GGUF Q8_0, INT8 ConvRot, W4A8 ConvRot or TorchAO FP8."""
 
 from __future__ import annotations
 
@@ -11,7 +11,13 @@ import torch
 from safetensors import safe_open
 
 from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel
-from kandinsky_image_sr.quantization import GGUF_ARCHITECTURE, GGUF_CONFIG, gguf_config, image_sr_linear_weights
+from kandinsky_image_sr.quantization import (
+    GGUF_ARCHITECTURE,
+    GGUF_CONFIG,
+    W4A8_FORMAT,
+    gguf_config,
+    image_sr_linear_weights,
+)
 
 
 def _transformer_shards(source: Path) -> list[Path]:
@@ -55,7 +61,7 @@ def export_gguf(source: Path, output: Path) -> None:
 
 
 @torch.no_grad()
-def export_int8_convrot(source: Path, output: Path) -> None:
+def export_convrot(source: Path, output: Path, *, w4a8: bool = False) -> None:
     from comfy_kitchen import registry
     from comfy_kitchen.tensor import TensorWiseINT8Layout
     from safetensors.torch import save_file
@@ -74,21 +80,37 @@ def export_int8_convrot(source: Path, output: Path) -> None:
                 if name not in quantizable:
                     tensors[name] = weight
                     continue
-                group = next((size for size in (256, 64, 16) if weight.shape[1] % size == 0), None)
-                if group is None:
-                    raise ValueError(f"No supported ConvRot group size for {name} with shape {tuple(weight.shape)}")
                 layer = name.removesuffix(".weight")
-                # The reference exporter uses FP32 rotation and works with CUDA 12.x PyTorch builds.
-                with registry.use_backend("eager"):
-                    data, params = TensorWiseINT8Layout.quantize(
-                        weight.to(device="cuda", dtype=torch.float32),
-                        per_channel=True,
-                        convrot=True,
-                        convrot_groupsize=group,
-                    )
-                metadata = {"format": "int8_tensorwise", "convrot": True, "convrot_groupsize": group}
+                if w4a8:
+                    from comfy_kitchen.tensor import AsymW4A8Int8Layout
+
+                    # Symmetric grouped weights keep the runtime on the INT8 GEMM path.
+                    with registry.use_backend("eager"):
+                        data, params = AsymW4A8Int8Layout.quantize(
+                            weight.to(device="cuda", dtype=torch.bfloat16),
+                            group_size=16,
+                            convrot_groupsize=256,
+                            codebook=True,
+                        )
+                    metadata = {"format": W4A8_FORMAT, "convrot": True, "group_size": 16, "convrot_groupsize": 256}
+                    tensors[f"{layer}.weight_s_rel"] = params.scale.cpu()
+                    tensors[f"{layer}.weight_s_channel"] = params.s_channel.cpu()
+                    tensors[f"{layer}.weight_codebook"] = params.codebook.cpu()
+                else:
+                    group = next((size for size in (256, 64, 16) if weight.shape[1] % size == 0), None)
+                    if group is None:
+                        raise ValueError(f"No supported ConvRot group size for {name} with shape {tuple(weight.shape)}")
+                    # FP32 reference rotation works with PyTorch cu12x.
+                    with registry.use_backend("eager"):
+                        data, params = TensorWiseINT8Layout.quantize(
+                            weight.to(device="cuda", dtype=torch.float32),
+                            per_channel=True,
+                            convrot=True,
+                            convrot_groupsize=group,
+                        )
+                    metadata = {"format": "int8_tensorwise", "convrot": True, "convrot_groupsize": group}
+                    tensors[f"{layer}.weight_scale"] = params.scale.float().reshape(-1, 1).cpu()
                 tensors[name] = data.cpu()
-                tensors[f"{layer}.weight_scale"] = params.scale.float().reshape(-1, 1).cpu()
                 tensors[f"{layer}.comfy_quant"] = torch.tensor(list(json.dumps(metadata).encode()), dtype=torch.uint8)
         print(f"Converted {shard.name}", flush=True)
 
@@ -117,7 +139,7 @@ def export_fp8(source: Path, output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("format", choices=("q8_0", "int8_convrot", "fp8"))
+    parser.add_argument("format", choices=("q8_0", "int8_convrot", "w4a8_convrot", "fp8"))
     parser.add_argument("--source", type=Path, required=True, help="Local Diffusers ImageSR snapshot")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -128,12 +150,12 @@ def main() -> None:
         if args.output.suffix.lower() != ".gguf":
             parser.error("q8_0 requires a .gguf output file")
         export_gguf(args.source, args.output)
-    elif args.format == "int8_convrot":
+    elif args.format in ("int8_convrot", "w4a8_convrot"):
         if args.output.suffix.lower() != ".safetensors":
-            parser.error("int8_convrot requires a .safetensors output file")
+            parser.error(f"{args.format} requires a .safetensors output file")
         if not torch.cuda.is_available():
-            parser.error("int8_convrot export requires CUDA")
-        export_int8_convrot(args.source, args.output)
+            parser.error(f"{args.format} export requires CUDA")
+        export_convrot(args.source, args.output, w4a8=args.format == "w4a8_convrot")
     else:
         export_fp8(args.source, args.output)
 

@@ -120,7 +120,7 @@ def run(config: InferenceConfig) -> None:
 @click.option(
     "--transformer-weights",
     type=click.Path(exists=True, path_type=Path),
-    help="ImageSR GGUF or INT8 ConvRot file, or FP8 directory.",
+    help="ImageSR GGUF or INT8/W4A8 ConvRot file, or FP8 directory.",
 )
 @click.option("--compile-vae-decoder", is_flag=True, help="Compile the decoder on the first image.")
 @click.option("--compile-vae-encoder", is_flag=True, help="Compile the encoder on the first image.")

@@ -13,6 +13,11 @@ from kandinsky_image_sr import KandinskyImageSRBakedTransformer3DModel, Kandinsk
 GGUF_ARCHITECTURE = "kandinsky-imagesr"
 GGUF_CONFIG = f"{GGUF_ARCHITECTURE}.transformer_config"
 CONVROT_GROUP_SIZES = (4, 16, 64, 256, 1024)
+W4A8_FORMAT = "asym_w4a8_int8"
+_CONVROT_TENSORS = {
+    "int8_tensorwise": ("weight_scale",),
+    W4A8_FORMAT: ("weight_s_rel", "weight_s_channel", "weight_codebook"),
+}
 
 
 def gguf_config(config) -> str:
@@ -86,7 +91,7 @@ class _ConvRotLinear(nn.Linear):
     def forward(self, input: torch.Tensor) -> torch.Tensor:
         from comfy_kitchen import registry
 
-        with registry.use_backend("eager"):
+        with registry.use_backend(self.backend):
             return super().forward(input)
 
 
@@ -96,9 +101,9 @@ def _load_convrot_transformer(model: str, weights: Path, device: torch.device):
 
     try:
         from comfy_kitchen import registry
-        from comfy_kitchen.tensor import QuantizedTensor, TensorWiseINT8Layout
+        from comfy_kitchen.tensor import QuantizedTensor
     except ImportError as error:
-        message = "ImageSR INT8 ConvRot requires comfy-kitchen. Install kandinsky-image-sr[convrot]."
+        message = "ImageSR ConvRot requires comfy-kitchen. Install kandinsky-image-sr[convrot]."
         raise ImportError(message) from error
 
     cls = KandinskyImageSRBakedTransformer3DModel
@@ -114,61 +119,52 @@ def _load_convrot_transformer(model: str, weights: Path, device: torch.device):
     tensors = {}
     with safe_open(weights, framework="pt", device="cpu") as state:
         if (state.metadata() or {}).get(GGUF_CONFIG) != gguf_config(config):
-            raise ValueError("INT8 ConvRot weights must contain the matching ImageSR transformer configuration")
+            raise ValueError("ConvRot weights must contain the matching ImageSR transformer configuration")
         keys = set(state.keys())
-        layers = {key.removesuffix(".comfy_quant") for key in keys if key.endswith(".comfy_quant")}
-        extra = {f"{layer}.{suffix}" for layer in layers for suffix in ("comfy_quant", "weight_scale")}
-        if not layers or keys != expected.keys() | extra or not {f"{p}.weight" for p in layers} <= quantizable:
-            raise ValueError("INT8 ConvRot tensor names do not match the ImageSR transformer")
+        layers = {}
+        extra = set()
+        for key in keys:
+            if not key.endswith(".comfy_quant"):
+                continue
+            layer = key.removesuffix(".comfy_quant")
+            marker = state.get_tensor(key)
+            if marker.dtype != torch.uint8 or marker.ndim != 1 or marker.numel() > 4096:
+                raise ValueError(f"Invalid ConvRot metadata for {layer}")
+            try:
+                quant = json.loads(bytes(marker.tolist()))
+            except ValueError as error:
+                raise ValueError(f"Invalid ConvRot metadata for {layer}") from error
+            if not isinstance(quant, dict) or not isinstance(quant.get("format"), str):
+                raise ValueError(f"Invalid ConvRot metadata for {layer}")
+            layout = quant["format"]
+            if layout not in _CONVROT_TENSORS:
+                raise ValueError(f"Unsupported ConvRot format {layout!r} for {layer}")
+            layers[f"{layer}.weight"] = quant
+            extra.add(key)
+            extra.update(f"{layer}.{suffix}" for suffix in _CONVROT_TENSORS[layout])
+        if not layers or keys != expected.keys() | extra or not layers.keys() <= quantizable:
+            raise ValueError("ConvRot tensor names do not match the ImageSR transformer")
+
         for name, reference in expected.items():
             value = state.get_tensor(name)
-            if value.shape != reference.shape:
-                raise ValueError(f"Unexpected INT8 ConvRot tensor shape for {name}")
-            layer = name.removesuffix(".weight")
-            if name.endswith(".weight") and layer in layers:
-                marker = state.get_tensor(f"{layer}.comfy_quant")
-                if marker.dtype != torch.uint8 or marker.ndim != 1 or marker.numel() > 4096:
-                    raise ValueError(f"Invalid INT8 ConvRot metadata for {name}")
-                try:
-                    quant = json.loads(bytes(marker.tolist()))
-                except ValueError as error:
-                    raise ValueError(f"Invalid INT8 ConvRot metadata for {name}") from error
-                if not isinstance(quant, dict):
-                    raise ValueError(f"Invalid INT8 ConvRot metadata for {name}")
-                group = quant.get("convrot_groupsize", 256)
-                scale = state.get_tensor(f"{layer}.weight_scale")
-                if (
-                    value.dtype != torch.int8
-                    or quant.get("format") != "int8_tensorwise"
-                    or quant.get("convrot") is not True
-                    or type(group) is not int
-                    or group not in CONVROT_GROUP_SIZES
-                    or value.shape[1] % group
-                    or scale.dtype != torch.float32
-                    or scale.shape not in ((value.shape[0],), (value.shape[0], 1))
-                    or not ((scale > 0) & torch.isfinite(scale)).all()
-                ):
-                    raise ValueError(f"Invalid INT8 ConvRot weight or scales for {name}")
-                params = TensorWiseINT8Layout.Params(
-                    scale=scale.reshape(-1, 1).to(device),
-                    orig_dtype=torch.bfloat16,
-                    orig_shape=tuple(value.shape),
-                    convrot=True,
-                    convrot_groupsize=group,
-                )
-                weight = QuantizedTensor(value.to(device), "TensorWiseINT8Layout", params)
-                tensors[name] = nn.Parameter(weight, requires_grad=False)
-                if use_reference:
-                    linear = transformer.get_submodule(layer)
-                    transformer.set_submodule(
-                        layer,
-                        _ConvRotLinear(
-                            linear.in_features, linear.out_features, bias=linear.bias is not None, device="meta"
-                        ),
+            if name in layers:
+                layer = name.removesuffix(".weight")
+                quant = layers[name]
+                data, layout, params = _read_convrot_weight(state, layer, value, reference.shape, quant, device)
+                tensors[name] = nn.Parameter(QuantizedTensor(data, layout, params), requires_grad=False)
+                if use_reference and device.type == "cuda":
+                    backend = (
+                        "triton" if quant["format"] == W4A8_FORMAT and registry.is_available("triton") else "eager"
                     )
+                    linear = transformer.get_submodule(layer)
+                    replacement = _ConvRotLinear(
+                        linear.in_features, linear.out_features, bias=linear.bias is not None, device="meta"
+                    )
+                    replacement.backend = backend
+                    transformer.set_submodule(layer, replacement)
             else:
-                if not value.is_floating_point():
-                    raise ValueError(f"Expected a floating-point ImageSR tensor for {name}")
+                if value.shape != reference.shape or not value.is_floating_point():
+                    raise ValueError(f"Expected a matching floating-point ImageSR tensor for {name}")
                 keep_fp32 = any(key in name.split(".") for key in cls._keep_in_fp32_modules)
                 tensors[name] = value.to(device=device, dtype=torch.float32 if keep_fp32 else torch.bfloat16)
 
@@ -176,10 +172,76 @@ def _load_convrot_transformer(model: str, weights: Path, device: torch.device):
     return transformer.to(device=device).requires_grad_(False).eval()
 
 
+def _read_convrot_weight(state, layer, value, shape, quant, device):
+    from comfy_kitchen.tensor import AsymW4A8Int8Layout, TensorWiseINT8Layout
+
+    n, k = shape
+    group = quant.get("convrot_groupsize", 256)
+    if (
+        value.dtype != torch.int8
+        or quant.get("convrot") is not True
+        or type(group) is not int
+        or group not in CONVROT_GROUP_SIZES
+        or k % group
+    ):
+        raise ValueError(f"Invalid ConvRot weight or rotation group for {layer}")
+
+    if quant["format"] == W4A8_FORMAT:
+        group_size = quant.get("group_size")
+        relative = state.get_tensor(f"{layer}.weight_s_rel")
+        channel = state.get_tensor(f"{layer}.weight_s_channel")
+        codebook = state.get_tensor(f"{layer}.weight_codebook")
+        if (
+            value.shape != (n, k // 2)
+            or type(group_size) is not int
+            or group_size < 4
+            or (16 % group_size and group_size % 16)
+            or k % 16
+            or k % group_size
+            or relative.shape != (n, k // group_size)
+            or relative.dtype not in (torch.float8_e4m3fn, torch.float32)
+            or channel.shape != (n,)
+            or channel.dtype != torch.float32
+            or codebook.shape != (16,)
+            or codebook.dtype != torch.float32
+            or not torch.isfinite(relative.float()).all()
+            or not ((channel > 0) & torch.isfinite(channel)).all()
+            or not torch.isfinite(codebook).all()
+        ):
+            raise ValueError(f"Invalid W4A8 ConvRot weight or scales for {layer}")
+        params = AsymW4A8Int8Layout.Params(
+            scale=relative.to(device),
+            orig_dtype=torch.bfloat16,
+            orig_shape=tuple(shape),
+            s_channel=channel.to(device),
+            codebook=codebook.to(device),
+            group_size=group_size,
+            convrot_groupsize=group,
+        )
+        return value.to(device), "AsymW4A8Int8Layout", params
+
+    scale = state.get_tensor(f"{layer}.weight_scale")
+    if (
+        value.shape != shape
+        or scale.dtype != torch.float32
+        or scale.shape not in ((n,), (n, 1))
+        or not ((scale > 0) & torch.isfinite(scale)).all()
+    ):
+        raise ValueError(f"Invalid INT8 ConvRot weight or scales for {layer}")
+    params = TensorWiseINT8Layout.Params(
+        scale=scale.reshape(-1, 1).to(device),
+        orig_dtype=torch.bfloat16,
+        orig_shape=tuple(shape),
+        convrot=True,
+        convrot_groupsize=group,
+    )
+    return value.to(device), "TensorWiseINT8Layout", params
+
+
 def load_quantized_pipeline(
     model: str, weights: str | Path, device: str | torch.device = "cuda"
 ) -> KandinskyImageSRPipeline:
-    """Use a local GGUF, INT8 ConvRot Safetensors or TorchAO transformer with ImageSR."""
+    """Use a local GGUF, ConvRot Safetensors or TorchAO transformer with ImageSR."""
     device = torch.device(device)
     weights = Path(weights)
     if weights.is_file() and weights.suffix.lower() == ".gguf":
@@ -200,7 +262,7 @@ def load_quantized_pipeline(
         if gguf_config(base_config) != gguf_config(actual):
             raise ValueError("Quantized transformer config does not match the base ImageSR model")
     else:
-        raise ValueError("weights must point to ImageSR GGUF, INT8 ConvRot Safetensors or a TorchAO directory")
+        raise ValueError("weights must point to ImageSR GGUF, ConvRot Safetensors or a TorchAO directory")
     pipeline = KandinskyImageSRPipeline.from_pretrained(model, transformer=transformer, dtype=torch.bfloat16)
     pipeline.vae.to(device)
     return pipeline

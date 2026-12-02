@@ -35,7 +35,9 @@ class LoadKandinskyImageSR(io.ComfyNode):
             inputs=[
                 io.String.Input("model", default=DEFAULT_MODEL, tooltip="Hugging Face model ID or local bundle"),
                 io.String.Input(
-                    "transformer_weights", default="", tooltip="Optional ImageSR GGUF, INT8 ConvRot or FP8 transformer"
+                    "transformer_weights",
+                    default="",
+                    tooltip="Optional ImageSR GGUF, INT8/W4A8 ConvRot or FP8 transformer",
                 ),
                 io.Boolean.Input("compile_vae_decoder", default=False, tooltip="Compile the decoder on the first run"),
                 io.Boolean.Input(
