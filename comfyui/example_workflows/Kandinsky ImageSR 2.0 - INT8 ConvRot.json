@@ -67,8 +67,6 @@
         "Node name for S&R": "LoadKandinskyImageSR"
       },
       "widgets_values": [
-        "kandinskylab/Kandinsky-ImageSR-2.0",
-        "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
         false,
         false,
         false,

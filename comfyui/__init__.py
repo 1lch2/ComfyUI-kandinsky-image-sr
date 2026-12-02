@@ -2,21 +2,34 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+import folder_paths
 import torch
 from comfy import model_management, model_patcher
 from comfy_api.latest import ComfyExtension, io
 from diffusers import __version__ as diffusers_version
 from diffusers.models.attention_dispatch import attention_backend
 from packaging.version import Version
+from torch.utils._triton import has_triton
 
 from kandinsky_image_sr import KandinskyImageSRPipeline
 from kandinsky_image_sr.attention import AttentionBackend, configure_attention
 
-DEFAULT_MODEL = "kandinskylab/Kandinsky-ImageSR-2.0"
+MODEL_FOLDER = "kandinsky-image-sr"
 ImageSRModel = io.Custom("KANDINSKY_IMAGESR_MODEL")
+
+
+def _transformer_weights(bundle: Path) -> Path | None:
+    weights = [path for path in bundle.iterdir() if path.suffix.lower() in {".gguf", ".safetensors"} and path.is_file()]
+    fp8 = bundle / "transformer_fp8"
+    if fp8.is_dir():
+        weights.append(fp8)
+    if len(weights) > 1:
+        raise ValueError(f"Keep one quantized Transformer in the Kandinsky ImageSR model folder {bundle.name!r}.")
+    return weights[0] if weights else None
 
 
 @dataclass(frozen=True)
@@ -33,12 +46,6 @@ class LoadKandinskyImageSR(io.ComfyNode):
             display_name="Load Kandinsky ImageSR 2.0",
             category="Kandinsky/ImageSR",
             inputs=[
-                io.String.Input("model", default=DEFAULT_MODEL, tooltip="Hugging Face model ID or local bundle"),
-                io.String.Input(
-                    "transformer_weights",
-                    default="",
-                    tooltip="Optional ImageSR GGUF, INT8/W4A8 ConvRot or FP8 transformer",
-                ),
                 io.Boolean.Input("compile_vae_decoder", default=False, tooltip="Compile the decoder on the first run"),
                 io.Boolean.Input(
                     "compile_vae_encoder",
@@ -65,8 +72,6 @@ class LoadKandinskyImageSR(io.ComfyNode):
     @torch.no_grad()
     def execute(
         cls,
-        model: str,
-        transformer_weights: str,
         compile_vae_decoder: bool,
         compile_vae_encoder: bool = False,
         compile_dit: bool = False,
@@ -77,23 +82,28 @@ class LoadKandinskyImageSR(io.ComfyNode):
                 f"Kandinsky ImageSR requires Diffusers 0.41.0 or newer (found {diffusers_version}). "
                 "Update Diffusers in ComfyUI's Python environment, then restart ComfyUI."
             )
+        bundle = Path(folder_paths.models_dir) / MODEL_FOLDER
+        if not (bundle / "model_index.json").is_file():
+            raise FileNotFoundError(f"Place the Kandinsky ImageSR model files in {bundle} (missing model_index.json).")
+        weights = _transformer_weights(bundle)
         device = model_management.get_torch_device()
         if device.type != "cuda":
             raise ValueError("Kandinsky ImageSR currently requires a CUDA device with bfloat16 support.")
         if not torch.cuda.is_bf16_supported(including_emulation=False):
             raise ValueError(f"Kandinsky ImageSR requires native bfloat16 on {torch.cuda.get_device_name(device)}.")
-        model = model.strip()
-        weights = transformer_weights.strip()
-        if weights:
+        if (compile_vae_decoder or compile_vae_encoder or compile_dit) and not has_triton():
+            logging.warning("Kandinsky ImageSR: Triton is unavailable. Running without compilation.")
+            compile_vae_decoder = compile_vae_encoder = compile_dit = False
+        if weights is not None:
             from kandinsky_image_sr.quantization import load_quantized_pipeline
 
-            if Path(weights).is_dir():
+            if weights.is_dir():
                 model_management.free_memory(12 << 30, device)
-                pipe = load_quantized_pipeline(model, weights, device)
+                pipe = load_quantized_pipeline(str(bundle), weights, device)
             else:
-                pipe = load_quantized_pipeline(model, weights, "cpu")
+                pipe = load_quantized_pipeline(str(bundle), weights, "cpu")
         else:
-            pipe = KandinskyImageSRPipeline.from_pretrained(model, dtype=torch.bfloat16)
+            pipe = KandinskyImageSRPipeline.from_pretrained(bundle, dtype=torch.bfloat16)
         # Diffusers also sets a process-wide default. Restore it for other ComfyUI models.
         with attention_backend():
             configure_attention(pipe.transformer, AttentionBackend(attention), device)
