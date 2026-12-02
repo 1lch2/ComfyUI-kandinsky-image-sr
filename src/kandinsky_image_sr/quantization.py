@@ -86,9 +86,23 @@ def _load_gguf_transformer(model: str, weights: Path, device: torch.device):
 
 
 class _ConvRotLinear(nn.Linear):
-    """Keep the CUDA 12 fallback local to this layer in standalone inference."""
+    """ConvRot projection with an optional CUDA 12 fallback."""
+
+    backend: str | None = None
+
+    def _save_to_state_dict(self, destination, prefix, keep_vars):
+        super()._save_to_state_dict(destination, prefix, keep_vars=True)
+        if not keep_vars:
+            # ComfyUI sizes modules inside inference mode, where detach() on the
+            # quantized wrapper tries to share an invalid version counter.
+            destination[prefix + "weight"] = self.weight.data
+            if self.bias is not None:
+                destination[prefix + "bias"] = self.bias.detach()
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:
+        if self.backend is None:
+            return super().forward(input)
+
         from comfy_kitchen import registry
 
         with registry.use_backend(self.backend):
@@ -152,16 +166,15 @@ def _load_convrot_transformer(model: str, weights: Path, device: torch.device):
                 quant = layers[name]
                 data, layout, params = _read_convrot_weight(state, layer, value, reference.shape, quant, device)
                 tensors[name] = nn.Parameter(QuantizedTensor(data, layout, params), requires_grad=False)
+                linear = transformer.get_submodule(layer)
+                replacement = _ConvRotLinear(
+                    linear.in_features, linear.out_features, bias=linear.bias is not None, device="meta"
+                )
                 if use_reference and device.type == "cuda":
-                    backend = (
+                    replacement.backend = (
                         "triton" if quant["format"] == W4A8_FORMAT and registry.is_available("triton") else "eager"
                     )
-                    linear = transformer.get_submodule(layer)
-                    replacement = _ConvRotLinear(
-                        linear.in_features, linear.out_features, bias=linear.bias is not None, device="meta"
-                    )
-                    replacement.backend = backend
-                    transformer.set_submodule(layer, replacement)
+                transformer.set_submodule(layer, replacement)
             else:
                 if value.shape != reference.shape or not value.is_floating_point():
                     raise ValueError(f"Expected a matching floating-point ImageSR tensor for {name}")

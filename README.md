@@ -1,174 +1,52 @@
-<div align="center">
-  <a href="https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/blob/main/assets/promo.mp4">
-    <img src="assets/promo_poster.png" width="100%" alt="Kandinsky Super Resolution 2.0 promo video">
-  </a>
-  <br>
-  <a href="https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/blob/main/assets/promo.mp4"><b>▶ Watch the video</b></a>
-</div>
+# Kandinsky ImageSR 2.0 for ComfyUI
 
-<br>
+[English](README.en.md)
 
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/Kandinsky_SR_2.0_LOGO_V2_small_second_line_white.png">
-  <img src="assets/Kandinsky_SR_2.0_LOGO_V2_small_second_line_black.png" width="60%">
-</picture>
-</div>
+这是 Kandinsky ImageSR 2.0 的 ComfyUI fork，主要改进了本地模型加载和量化模型切换。支持原尺寸增强（×1）和 ×2、×4 放大。模型发布、命令行用法和基准测试见[上游仓库与原始 README](https://github.com/kandinskylab/kandinsky-image-sr#readme)。
 
-<br>
+## 安装
 
-<div align="center">
-
-<a href="https://kandinskylab.ai/"><img alt="KandinskyLab" src="https://img.shields.io/badge/KandinskyLab-76E0B7?style=for-the-badge"></a>
-<a href="https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo"><img alt="HF Demo" src="https://img.shields.io/badge/HF%20Demo-D9622B?style=for-the-badge"></a>
-<a href="https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0"><img alt="HF Model" src="https://img.shields.io/badge/HF%20Model-FFD21E?style=for-the-badge"></a>
-
-</div>
-
-# Kandinsky ImageSR 2.0
-
-Diffusers-native inference pipeline for the Kandinsky Image Super-Resolution 2.0 model.
-A single transformer serves native-resolution enhancement (`x1`) and `x2`/`x4`
-upscaling. The BF16 release includes precomputed zero-text conditioning and
-visual modulation for 26 timesteps.
-
-[BF16 release revision](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7) ·
-[GGUF Q8_0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF) ·
-[INT8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot) ·
-[W4A8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot) ·
-[Live demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo) ·
-[Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr) ·
-[Benchmarks and compilation](docs/optimizations.md#native-resolution-release)
-
-For video upscaling, see **Kandinsky 6.0 Video Super-Resolution**.
-[Demo](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo) · [Model](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers) · [GitHub](https://github.com/kandinskylab/kandinsky-video-sr)
-
-## ComfyUI
-
-Search for **Kandinsky ImageSR 2.0** in ComfyUI Manager or run
-`comfy node registry-install kandinsky-imagesr`. Restart ComfyUI, then open the
-[example workflow](comfyui/example_workflows/Kandinsky%20ImageSR%202.0.json).
-See the [ComfyUI setup guide](comfyui/README.md) for BF16, GGUF, INT8 ConvRot, and W4A8 ConvRot.
-
-## Install
-
-The pipeline uses the Kandinsky 5 transformer included in Diffusers 0.41 or newer.
-
-**Install with pip.** Install the PyTorch build for your CUDA version, then install ImageSR.
+节点需要原生支持 BF16 的 NVIDIA CUDA 显卡。在 `ComfyUI/custom_nodes` 下运行以下命令。
 
 ```bash
-# Replace cu128 with the PyTorch wheel index for your CUDA version.
-pip install torch --index-url https://download.pytorch.org/whl/cu128
-pip install git+https://github.com/kandinskylab/kandinsky-image-sr.git
-```
-
-**Install from a clone.** [`just`](https://github.com/casey/just) uses
-[`uv`](https://docs.astral.sh/uv/) to install ImageSR and its development tools.
-uv detects the NVIDIA driver and selects the matching PyTorch wheel index.
-
-```bash
-git clone https://github.com/kandinskylab/kandinsky-image-sr.git
+git clone https://github.com/1lch2/ComfyUI-kandinsky-image-sr.git kandinsky-image-sr
 cd kandinsky-image-sr
-just setup        # create .venv
-just setup-conda  # or install into the active conda environment
-# force a specific build: just torch_backend=cu130 setup
 ```
 
-### FlashAttention-2 (optional)
-
-Attention runs on PyTorch SDPA by default. To use FlashAttention-2 instead, install the
-`flash` extra (Linux with CUDA; flash-attn is built from source and needs `nvcc`):
+使用 ComfyUI 的 Python 环境安装依赖。下面的命令包含 INT8 和 W4A8 ConvRot 所需的依赖。
 
 ```bash
-pip install "kandinsky-image-sr[flash] @ git+https://github.com/kandinskylab/kandinsky-image-sr.git"
-# in a checkout: just setup flash  (or just setup-conda flash)
+python -m pip install -e ".[convrot]"
 ```
 
-and switch the transformer to it after loading the pipeline:
+Windows 便携版从同一目录用 `uv` 安装依赖。
 
-```python
-pipe.transformer.set_attention_backend("flash")
+```powershell
+uv pip install --python ..\..\..\python_embeded\python.exe -e '.[convrot]'
 ```
 
-## Inference
+## 模型与用法
 
-```python
-from pathlib import Path
+加载节点固定读取 `ComfyUI/models/kandinsky-image-sr`。以 INT8 ConvRot 为例，目录结构如下。
 
-import torch
-from kandinsky_image_sr import KandinskyImageSRPipeline
-from kandinsky_image_sr.png import save_png
-
-pipe = KandinskyImageSRPipeline.from_pretrained(
-    "kandinskylab/Kandinsky-ImageSR-2.0",
-    revision="44f95143faaac940723baba66e82ad01e8f0cba7",
-    dtype=torch.bfloat16,
-).to("cuda")
-# Optional: FlashAttention-2 instead of PyTorch SDPA (needs the `flash` extra, see Install).
-# pipe.transformer.set_attention_backend("flash")
-
-result = pipe(
-    "input.png",
-    upscale_factor=4,
-    # Optional. Defaults: x1=0.05, x2=0.15, x4=0.244.
-    one_step_t=0.244,
-)
-save_png(result.images[0], Path("output.png"))
+```text
+ComfyUI/models/kandinsky-image-sr/
+├── model_index.json
+├── transformer/
+│   └── config.json
+├── vae/
+│   ├── config.json
+│   └── diffusion_pytorch_model.safetensors
+└── Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors
 ```
 
-For the command-line example, download the
-[BF16 release snapshot](comfyui/README.md#models) and use its local directory.
-The CLI uses PyTorch SDPA by default. Use `--attention flash` for FlashAttention-2
-or `--attention flash3` on a supported Hopper GPU with the `flash3` extra installed.
+从基础模型获取 `model_index.json`、`transformer/config.json` 和 `vae/`，把已有的 INT8 ConvRot 权重放到目录顶层即可复用。使用 BF16 时，把原始 Transformer 权重放在 `transformer/`。使用量化模型时，目录中只放一份 GGUF、ConvRot 或 FP8 Transformer。 [基础模型](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/main) · [INT8 ConvRot 权重](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot) · [其他格式的目录说明](comfyui/README.md#models)
 
-```bash
-python scripts/run_inference.py --model ./imagesr-bf16 --input input.png --output output.png \
-  --upscale-factor 1 --creativity 4
-```
+重启 ComfyUI，打开示例工作流，在 **Load Image** 选择输入图片，在 **Upscale with Kandinsky ImageSR 2.0** 选择倍率和 `creativity`（0–8，默认 4）。旧工作流还保存着模型路径时，重新添加 **Load Kandinsky ImageSR 2.0** 节点并接回模型输出。 [示例工作流](comfyui/example_workflows/Kandinsky%20ImageSR%202.0%20-%20INT8%20ConvRot.json)
 
-For CPU inference with the BF16 bundle, add `--device cpu` and use the default PyTorch SDPA.
+## 节点改动
 
-See [`notebooks/inference_example.ipynb`](notebooks/inference_example.ipynb) for the notebook.
-
-The CLI writes large RGB PNGs with parallel lossless compression and logs the save time
-separately. Other file formats use Pillow.
-
-Use `upscale_factor=1` with a bundle that lists x1 in `model_index.json` to enhance an
-image at its original resolution. `creativity` accepts levels `0..8` for each supported
-factor. Level 4 uses the default `t`. Baked bundles support the raw `one_step_t` values
-listed in their transformer config.
-
-| Factor | Default `t` | Calibrated creativity range |
-|---:|---:|---:|
-| x1 | 0.05 | 0.005–0.118 |
-| x2 | 0.15 | 0.07–0.30 |
-| x4 | 0.244 | 0.17–0.38 |
-
-Choose lower levels for fine text and details you want to preserve.
-
-The model processes 1024-pixel output tiles and blends overlaps with boundary-aware Hanning
-windows. Small inputs are replicate-padded and cropped back to the exact requested size.
-
-### H100 inference time
-
-Median of three warmed runs on H100 80 GB with a 1024 × 1024 input,
-25% overlap, and one tile per call. The x1 measurements used `t = 0.025`.
-The x2 and x4 measurements used Creativity 4. The compiled columns use compiled DiT blocks,
-a compiled VAE decoder, and FlashAttention-3. Timing excludes PNG export.
-
-| Scale | Output | BF16 with baked modulation | BF16 compiled | GGUF Q8_0 compiled |
-|---|---:|---:|---:|---:|
-| ×1 | 1024 × 1024 | 0.327 s | 0.172 s | 0.178 s |
-| ×2 | 2048 × 2048 | 2.86 s | 1.46 s | 1.52 s |
-| ×4 | 4096 × 4096 | 7.96 s | 4.04 s | 4.25 s |
-
-For 2048 × 2048 → 8192 × 8192 at ×4, a paired BF16 compiled run took
-19.56 s on one H100 and 11.88 s on two H100s using 25% overlap.
-See the [full benchmark and compilation settings](docs/optimizations.md#native-resolution-release).
-Use [`scripts/test.py`](scripts/test.py) to measure inference latency with PyTorch SDPA
-or FlashAttention-2.
-
-## License
-
-The code and model release use the MIT License, consistently with Kandinsky 5. The bundled
-VAE is sourced from the Apache-2.0-licensed `black-forest-labs/FLUX.1-schnell` release.
+- 仓库根目录提供 ComfyUI 节点入口，克隆到 `custom_nodes` 后即可被发现。
+- 加载节点自动从固定目录读取模型和量化权重，界面移除了模型名称和权重路径输入。
+- Triton 不可用时，节点跳过可选编译并继续推理。
+- 修复 ConvRot 权重在 ComfyUI 统计显存和卸载时触发的 `Cannot set version_counter for inference tensor`，避免切换到内置 DAT 放大模型时中断。

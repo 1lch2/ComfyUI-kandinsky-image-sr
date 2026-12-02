@@ -168,6 +168,8 @@ def test_convrot_load_preserves_tables_and_checks_the_base_config(tmp_path) -> N
     save_file(tensors, path, metadata={GGUF_CONFIG: gguf_config(model.config)})
     loaded = _load_convrot_transformer(str(tmp_path), path, torch.device("cpu"))
     assert isinstance(loaded.get_submodule(layer).weight, QuantizedTensor)
+    with torch.inference_mode():
+        assert isinstance(loaded.state_dict()[name], QuantizedTensor)
     block = loaded.visual_transformer_blocks[0]
     torch.testing.assert_close(
         block.visual_modulation_table, tensors["visual_transformer_blocks.0.visual_modulation_table"]
