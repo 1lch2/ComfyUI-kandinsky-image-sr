@@ -16,6 +16,9 @@ The node requires a CUDA GPU with native bfloat16 support.
 In ComfyUI Manager, search for **Kandinsky ImageSR 2.0** (`kandinsky-imagesr`) and install it.
 [Package on Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr).
 
+Do not pick **nightly**: it clones the whole repository, where the extension lives in `comfyui/`,
+so ComfyUI finds no `__init__.py` in `custom_nodes/kandinsky-imagesr/` and skips the extension.
+
 Or install it with Comfy CLI.
 
 ```bash
