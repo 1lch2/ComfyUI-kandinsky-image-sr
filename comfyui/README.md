@@ -16,8 +16,9 @@ The node requires a CUDA GPU with native bfloat16 support.
 In ComfyUI Manager, search for **Kandinsky ImageSR 2.0** (`kandinsky-imagesr`) and install it.
 [Package on Comfy Registry](https://registry.comfy.org/nodes/kandinsky-imagesr).
 
-Do not pick **nightly**: it clones the whole repository, where the extension lives in `comfyui/`,
-so ComfyUI finds no `__init__.py` in `custom_nodes/kandinsky-imagesr/` and skips the extension.
+The numbered Registry releases are recommended. **Nightly** installs from Git.
+If an older Git install reports a missing `__init__.py`, update it in Manager
+and restart ComfyUI.
 
 Or install it with Comfy CLI.
 
@@ -30,11 +31,13 @@ If the loader reports an older Diffusers version, run
 
 ### Install from source
 
-Run these commands from the ImageSR repository root using ComfyUI's Python.
+Run the following from `ComfyUI/custom_nodes`. Use ComfyUI's Python to
+install the dependencies.
 
 ```bash
-python -m pip install -e .
-cp -r comfyui /path/to/ComfyUI/custom_nodes/kandinsky-imagesr
+git clone https://github.com/kandinskylab/kandinsky-image-sr.git kandinsky-imagesr
+cd kandinsky-imagesr
+python -m pip install -r requirements.txt
 ```
 
 ## Run the example workflow
@@ -75,9 +78,10 @@ Use **attention** to select the backend. **native** uses PyTorch SDPA.
 **flash3** requires the `flash3` extra and a supported Hopper GPU.
 
 The optional **transformer_weights** field accepts a local ImageSR GGUF file,
-an INT8 or W4A8 ConvRot Safetensors file, or a TorchAO FP8 transformer directory. The Registry package includes the GGUF
-loader. For a source install, use `pip install -e '.[gguf]'` for GGUF or
-`pip install -e '.[fp8]'` for FP8. Keep the same base model in
+an INT8 or W4A8 ConvRot Safetensors file, or a TorchAO FP8 transformer directory.
+The Registry and source installs include the GGUF and ConvRot dependencies.
+For TorchAO FP8, install the `fp8` extra from a source checkout with
+`python -m pip install ".[fp8]"`. Keep the same base model in
 the **model** field to supply the VAE and the pipeline settings.
 Use the matching BF16 modulation bundle with weights exported from it.
 
@@ -90,17 +94,11 @@ In the loader, keep `kandinskylab/Kandinsky-ImageSR-2.0` in **model** and set
 **transformer_weights** to the local Safetensors file. Choose ×1, ×2 or ×4
 and a Creativity level from 0 to 8.
 
-The Registry package includes Comfy Kitchen 0.2.42 or newer as a dependency.
-For a source install, install the `convrot` extra with ComfyUI's Python.
-
-```bash
-python -m pip install -e '.[convrot]'
-```
+INT8 ConvRot requires Comfy Kitchen 0.2.42 or newer, installed as a node dependency.
 
 ### W4A8 ConvRot
 
-Install the node from source using the instructions above and install the
-`convrot` extra in ComfyUI's Python environment. Download the
+Install the node from source using the instructions above. Download the
 [W4A8 ConvRot weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot).
 Open the ConvRot workflow and set **transformer_weights** to the local W4A8
 Safetensors file. Keep `kandinskylab/Kandinsky-ImageSR-2.0` in **model**.
